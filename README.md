@@ -6,7 +6,7 @@ Skills I use every day with Claude Code. Each one is a folder under `skills/` wi
 npx skills add digitaltracer/agent-skills   # asks which skills and which agents
 ```
 
-Or copy a folder into `~/.claude/skills/`. All four are started by you (`/council`, `/commit`, `/pr`, `/triage-reviews`); the model never picks them up on its own.
+Or copy a folder into `~/.claude/skills/`. You start each one with its slash command (`/council`, `/commit`, `/pr`, `/triage-reviews`, `/triage-comment`); the model never picks those up on its own. `fix-ci` is the exception: the model also uses it when CI fails.
 
 ## council
 
@@ -39,6 +39,14 @@ Opens a pull request with `gh`. The description is written for people: what the 
 ## triage-reviews
 
 Fetches every unresolved review comment on the branch's PR, from bots and people, and checks each claim against the code before believing it. You get a table: valid, false positive, stale (fixed by a later commit) or nit, each with its proof. On approval it makes the smallest fix each finding needs. `/loop 10m /triage-reviews --fix` keeps a PR clean while bots keep posting.
+
+## triage-comment
+
+The same check for one comment you paste, or a link to it. It rules out stale comments first (a later commit already changed those lines), then cosmetic ones and ones a single read settles. Only a correctness claim that survives that goes to two subagents: one tries to build a concrete failure from the code, the other tries to name the guard that prevents it. If the first can't build one, that's the verdict. You get one verdict with the deciding `file:line`, and a fix on approval.
+
+## fix-ci
+
+Diagnoses a failing GitHub Actions run from its URL, a PR number, or the current branch. It reads the failing step's log, then looks for an answer before inventing one: another workflow in the repo that already solves the problem, or what changed since the last green run. The fix stays small. In a monorepo it checks sibling services for the same defect. After you allow a push, it watches the run until it passes.
 
 ## Licence
 
