@@ -11,7 +11,7 @@ Read-only is not secret-safe: an agent can open a credentials file and send its 
 
 ## What the agents may read
 
-The primary repo, which is their working directory; each extra repo; `$S`, for the diffs; and `$D`, the task folder. Claude reads without prompting only inside its working directories, so each of the others is added with `--add-dir`. OpenCode needs an `external_directory` entry for each. Codex reads anywhere. `$D` is inside the primary checkout unless the stage runs in a worktree; then grant it like an extra repo. Nothing else outside the repos. Agents never need anything from you that is not a file: what they must see that is not in a repo, you write to `$S` and they read.
+The primary repo, which is their working directory; each extra repo; and `$D`, the task folder, which holds `$S` and with it the diffs. Claude reads without prompting only inside its working directories, so each of the others is added with `--add-dir`. OpenCode needs an `external_directory` entry for each. Codex reads anywhere. `$D` is inside the primary checkout unless the stage runs in a worktree; then grant it like an extra repo. Nothing else outside the repos. Agents never need anything from you that is not a file: what they must see that is not in a repo, you write to `$S` and they read.
 
 ## One tab per agent
 
@@ -25,10 +25,10 @@ Drop the model flag when the roster gave none. Write Claude's settings file firs
 {"permissions":{"deny":["Read(*.env)","Read(.env.*)","Read(.envrc)","Read(!.env.example)"]}}
 ```
 
-to `$S/claude-permissions.json`. Then:
+to `$D/claude-permissions.json`, not to `$S`: the tabs outlive scratch. Then:
 
 ```
-claude   --model <model> --permission-mode auto --strict-mcp-config --disallowedTools "Edit,Write,NotebookEdit,Bash(git commit:*),Bash(git push:*),Bash(git checkout:*),Bash(git switch:*),Bash(git reset:*),Bash(git stash:*),Bash(git rebase:*)" --add-dir "$S" --add-dir <extra repo> --settings "$S/claude-permissions.json"
+claude   --model <model> --permission-mode auto --strict-mcp-config --disallowedTools "Edit,Write,NotebookEdit,Bash(git commit:*),Bash(git push:*),Bash(git checkout:*),Bash(git switch:*),Bash(git reset:*),Bash(git stash:*),Bash(git rebase:*)" --add-dir <extra repo> --settings "$D/claude-permissions.json"
 codex    -m <model> -s read-only -a never
 opencode --standalone
 ```
@@ -36,7 +36,7 @@ opencode --standalone
 OpenCode takes no model or agent flag. Its model, its plan agent and its read-only rules all come from the `OPENCODE_CONFIG_CONTENT` environment variable, and only with `--standalone`: without it OpenCode attaches to its shared background service, which never sees the variable. Write this to `$S/opencode-config.json`, on one line, with one `external_directory` entry per extra repo by its real path, and without the `model` key when the roster gave none:
 
 ```json
-{"default_agent":"plan","model":"<provider/model>","permission":{"*":"deny","read":{"*":"allow","*.env":"deny","*.env.*":"deny","*.envrc":"deny","*.env.example":"allow"},"glob":"allow","grep":"allow","list":"allow","external_directory":{"*":"deny","<S>/**":"allow","<extra repo>/**":"allow"}}}
+{"default_agent":"plan","model":"<provider/model>","permission":{"*":"deny","read":{"*":"allow","*.env":"deny","*.env.*":"deny","*.envrc":"deny","*.env.example":"allow"},"glob":"allow","grep":"allow","list":"allow","external_directory":{"*":"deny","<extra repo>/**":"allow"}}}
 ```
 
 OpenCode's start screen does not show the agent, so after its first answer read the pane and confirm the footer names Plan and the model; an agent on Build is out of the stage.
@@ -44,7 +44,7 @@ OpenCode's start screen does not show the agent, so after its first answer read 
 ## Flags for the implementer
 
 ```
-claude --model <model> --permission-mode auto --strict-mcp-config --disallowedTools "Bash(git push:*)" --add-dir <extra repo> --settings "$S/claude-permissions.json"
+claude --model <model> --permission-mode auto --strict-mcp-config --disallowedTools "Bash(git push:*)" --add-dir <extra repo> --settings "$D/claude-permissions.json"
 codex  -m <model> --approve-for-me --add-dir <extra repo>
 ```
 
