@@ -66,7 +66,7 @@ Then, by outcome:
 
 - `finished`: every line is done. Go to Verifying.
 - `rotate`: the agent is past the limit, or its log could not be read after a turn, which counts the same. Replace it as below.
-- `stopped`: the agent reported that it cannot finish the step. Read the turn's report and the As built section. This is the stage's `blocked at step <N>`: verify what exists and report it. Once the user has settled it and the decision is in the plan, `run` again sends the same step.
+- `stopped`: the agent reported that it cannot finish the step. Read the turn's report and the As built section, then the code they point at, and settle it as "Who decides" in `SKILL.md` says. When the decision is yours or the council's, write it into the plan, add `Read the plan's "Decisions during implementation" note first.` to the end of that step's line in `queue.tsv`, and `run` again, which sends the same step. When it is the user's, this is the stage's `blocked at step <N>`: verify what exists and report it, and once the user has settled it and the decision is in the plan, `run` again the same way.
 - `nocommit`: the agent reported done and no HEAD moved. Read the report and `git status`. If the step needed no change, write `done` to `$D/implement/<id>/status` and `run` again. Otherwise the outcome is `failed`.
 - `blocked`: the agent is at a prompt auto mode would not approve, or a question. Read its last 80 lines. Tell the user what is being asked and what you would answer, and wait. Once the user has answered in the pane, resume with the script's `wait` form, which waits for that turn without prompting and then goes on.
 - `timeout`: the turn passed its cap. Read the pane. If the agent is still working sensibly, say so and run `wait` once more; otherwise report what is in place.
@@ -96,12 +96,23 @@ The reports are claims. Once the queue is finished, verify in every repo:
 4. The As built note exists in the plan and covers every step claimed done and every assumption the reports list.
 5. Each step's Check was actually run, from the transcripts or by re-running it.
 
-Write `$D/implement/verification.md`. Its first line carries the pipeline's own completion condition, not merely whether the checks passed: `outcome: done` when every authorized step is built and verified, `outcome: blocked at step <N>` when an implementer stopped there and what exists verified, or `outcome: failed` when a check failed or the reports and the evidence disagree. Then what was checked, what passed, what did not, and every discrepancy. Note each implementer's start and end and the steps it built, from `$D/implement/timing.tsv`, in the record.
+**When a check fails.** A failing test, a lint error or a step's Check that does not pass is not yet the end of the stage. First find out whose it is. A failure in code the build did not touch may be older than the build: show that it is, for example by running that one test in a detached worktree at the `before` HEAD, made under `$S` and removed afterwards, never by switching the checkout. A failure shown to predate the build is recorded in `verification.md` as pre-existing and does not fail the stage.
+
+What the build broke goes back to the implementer as a repair turn, for at most two rounds:
+
+1. Write `$D/implement/repair<K>.md`: the command, the tests or lint errors that fail, the output that shows why, and your reading of the cause with file references.
+2. Append to `queue.tsv` a line with the id `r<K>`: `Repair <K>: make the checks in <path of repair<K>.md> pass. Change no decision of the plan and no test's intent. Commit as fix(scope): … or test: …, and add a line to As built.` Then a new last line for the As built note, `note2`, `note3` and so on, as under "The queue".
+3. `run` the script again with the implementer that is still open. It is replaced on `rotate` as usual.
+4. Verify again, from the top of this list.
+
+A repair that cannot be made without changing a decision is not a repair: the implementer reports blocked, and it goes through "Who decides" in `SKILL.md`. What still fails after the second round makes the outcome `failed`. So does evidence that no code change answers, at once and without a repair turn: a commit that touches files outside the steps' scope, attribution lines in a message, or a commit in the task folder beyond `plan.md`. Undoing those rewrites history, which is the user's call.
+
+Write `$D/implement/verification.md`. Its first line carries the pipeline's own completion condition, not merely whether the checks passed: `outcome: done` when every authorized step is built and verified, `outcome: blocked at step <N>` when an implementer stopped there and what exists verified, or `outcome: failed` when a check still fails after its repair turns, or the reports and the evidence disagree. Then what was checked, what passed, what did not, each repair round and what it fixed, failures shown to be pre-existing, and every discrepancy. Note each implementer's start and end and the steps it built, from `$D/implement/timing.tsv`, in the record.
 
 On `outcome: done`, close the last implementer's tab. On any other outcome leave it open: the user may need to answer in it, and a later `run` of the script can continue with it.
 
 ## Result
 
-In `implement`: report the status, what was built in a few sentences, how many implementers it took, the commits per repo, the verification results, and where the As built note is. If blocked, say at which step and why, what is in place, and what the user needs to decide. Then stop. Do not fix the implementation yourself; `review` is the next step and the user runs it.
+In `implement`: report the status, what was built in a few sentences, how many implementers it took, the commits per repo, the verification results, the decisions you took alone or after a consult, and where the As built note is. If blocked, say at which step and why, what is in place, and what the user needs to decide. Then stop. Do not fix the implementation yourself; `review` is the next step and the user runs it.
 
 In `run`: on `outcome: done`, continue to the review stage without asking. On any other outcome, stop the pipeline, report as above, and say how to resume: `implement` again once the blocker is settled, or `review` on what is there.
