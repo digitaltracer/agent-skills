@@ -51,6 +51,16 @@ Inspect an agent with `hc get <terminal>` and `hc read <terminal> --lines 120`. 
 
 Never use `hc send --force` or `hc keys` on an agent: both can answer a dialog that is the user's to answer.
 
+## Closing an implementer's tab
+
+Only an implementer's tab, and only where `implement.md` or `review.md` says to:
+
+```bash
+herdr-app do tab.close --id <tab id>
+```
+
+Always pass `--id`, from the roster; without it the command closes the tab that is showing. Never pass `--confirmed`: the app asks first only when the tab is the last in its space, which an implementer's never is, so a question here means the id is wrong. Closing the tab ends its terminal. Check with `hc get <terminal>` that it is no longer live before the next implementer starts.
+
 ## Worktree
 
 With `--worktree`, create the worktree with git, as a sibling of the primary repo on a new branch from HEAD named after the task:

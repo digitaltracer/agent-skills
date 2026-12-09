@@ -36,6 +36,10 @@ Focus the first agent's tab with `herdr tab focus <tab id>` so the user can watc
 
 The scripts take each agent by its name: `round.sh run "$D/<stage>" "$S" <N> <name>...`. Inspect an agent with `herdr agent get <name>` and `herdr agent read <name> --source recent-unwrapped --lines 120`. An agent is alive for `resume` when `herdr agent list` shows its name.
 
+## Closing an implementer's tab
+
+Only an implementer's tab, and only where `implement.md` or `review.md` says to: `herdr tab close <tab id>`, with the id from the roster. Check with `herdr agent list` that its name is gone before the next implementer starts.
+
 ## Worktree
 
 With `--worktree`, create a Herdr worktree on a new branch from HEAD named after the task, using `herdr worktree` with the syntax from the herdr skill.

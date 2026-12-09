@@ -15,7 +15,7 @@ The primary repo, which is their working directory; each extra repo; and `$D`, t
 
 ## One tab per agent
 
-One tab per agent, in roster order, so each has a full pane to itself; the implementer gets its own tab too. Each tab starts in the primary repo and is named `council-<name>` so the user can tell them apart. The backend file has the command.
+One tab per agent, in roster order, so each has a full pane to itself; each implementer gets its own tab too, and it is closed once its work is checked, before the next one opens. Each tab starts in the primary repo and is named `council-<name>` so the user can tell them apart. The backend file has the command.
 
 ## Flags for debaters and reviewers
 
@@ -44,8 +44,10 @@ OpenCode's start screen does not show the agent, so after its first answer read 
 ## Flags for the implementer
 
 ```
-claude --model <model> --permission-mode auto --strict-mcp-config --disallowedTools "Bash(git push:*)" --add-dir <extra repo> --settings "$D/claude-permissions.json"
+claude --model <model> --session-id <uuid> --permission-mode auto --strict-mcp-config --disallowedTools "Bash(git push:*)" --add-dir <extra repo> --settings "$D/claude-permissions.json"
 codex  -m <model> --approve-for-me --add-dir <extra repo>
 ```
+
+The session id is a new lowercase UUID per implementer, from `uuidgen | tr 'A-Z' 'a-z'`. It names Claude's session log, where `scripts/implement.sh` reads the agent's context size. Codex takes no id; the script finds its log by the agent's name.
 
 With `--worktree`, the tab's folder and the primary repo are the worktree.
