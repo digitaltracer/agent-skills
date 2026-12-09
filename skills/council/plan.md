@@ -4,7 +4,7 @@ Read this once the panes are open in `plan` or `run`, before the fact check. `SK
 
 ## The fact check
 
-Before round one the debaters check the brief. You wrote it from your own reading of the repos, and the user approved its task and scope, not its file references. A wrong claim in it becomes the ground every position stands on, then the plan's Current behaviour, then what the implementer builds and what the reviewers judge against. So the debate starts only after agents who did not write the brief have tested its facts.
+Before round one the debaters check the brief. You wrote it from your own reading of the repos, and the user approved part one, its task and scope, not the file references in part two. A wrong claim in it becomes the ground every position stands on, then the plan's Current behaviour, then what the implementer builds and what the reviewers judge against. So the debate starts only after agents who did not write the brief have tested its facts.
 
 It is at most two passes, run with the round script like any round: `round.sh run "$D/facts" "$S" F1 <name>...`. The passes are labelled `F1` and `F2` so their markers cannot be taken for a debate round's. They are not debate rounds and do not count against the round cap or `--rounds`. Statuses are handled as under "Running a round" in `SKILL.md`, and the baseline comparison applies after each pass. An agent taken out here is out of the debate. Fewer than two answers in pass one means stop and report.
 
@@ -20,7 +20,7 @@ Ask for these headings:
 
 - **Claims.** One line per numbered claim in the brief: `confirmed` with the file and line the agent read, `wrong` with what the code does there, or `unverified` with the reason, such as behaviour that depends on what is deployed. A verdict without a reference counts as unverified.
 - **Missing.** What bears on the task and is not in the brief: another caller, writer or reader of a component the brief names, a second path to the same behaviour, a binding rule the brief does not cite. Each with a file reference. An agent that finds nothing lists the searches it ran, so "none" can be checked.
-- **Premise.** Whether the problem in Task exists in the code as stated, whether the cause the brief names is the cause, and whether what is asked for already exists. The task, the criteria and the non-goals are the user's, so the agent does not change them. It says where the code contradicts them.
+- **Premise.** Whether the problem in Task exists in the code as stated, whether the cause the brief names is the cause, and whether what is asked for already exists. Part one of the brief is the user's, so the agent does not change the task, the criteria, the non-goals or what the user decided. It says where the code contradicts them.
 
 Budget: 500 words.
 
@@ -33,8 +33,8 @@ Each claim ends in one state:
 - **Stands.** You have read the code that supports it, and no agent holds an objection with a file reference that you could not refute.
 - **Corrected.** Rewrite it in place in the brief, with the reference you read.
 - **Added.** A Missing point that is real and inside the approved task becomes a new numbered claim.
-- **Disputed.** Reading the code does not settle it. Move it out of Repos, Binding rules or Known facts into Questions, marked for the agents, with both readings and their references.
-- **Not in the code.** It depends on what is deployed, on data, or on a service outside the repos. Move it into Questions, marked for the user.
+- **Disputed.** Reading the code does not settle it. Move it out of Repos, Binding rules or Known facts into Questions for the agents, with both readings and their references.
+- **Not in the code.** It depends on what is deployed, on data, or on a service outside the repos. Move it into Questions for the user.
 
 List every change in a dated "Revised after fact check" section at the end of the brief: what the claim said, what it says now, and the reference.
 
@@ -48,12 +48,12 @@ Read the code for each referenced objection. One that holds corrects the claim a
 
 Corrections of fact go into the brief and the run continues without asking. Stop before round one and tell the user, in one message, when any of these holds:
 
-- A correction changes what the Task, Criteria or Non-goals mean, or sets two of them against each other.
+- A correction changes what the Task, Criteria, Non-goals or a line under Decided by the user mean, or sets two of them against each other.
 - The premise fails: the problem does not exist as stated, its cause is not the one the brief names, or what is asked for already exists.
 - A Missing point is real and crosses a non-goal.
 - The task or a criterion turns on a claim that is not in the code.
 
-For each, give what the brief said, what the code shows with its reference, and your recommendation. Apply the answer to the brief and note it and its time in the record. A claim that is not in the code and that the task does not turn on stays under Questions as a stated assumption, and the plan carries it as an open question.
+For each, give what the brief said, what the code shows with its reference, and your recommendation. Apply the answer to the brief and note it and its time in the record. A claim that is not in the code and that the task does not turn on moves to Assumed in part one, and the plan carries it as an open question.
 
 ### Into round one
 
@@ -97,7 +97,7 @@ If a cap, a blocker or an agent failure prevents checking the latest draft, deli
 Write one document to `$D/plan.md` and add its path to the record's Paths block. The opening section is enough for a reader who only wants the result; the rest is enough to implement without reconstructing the debate. The reasoning travels with the steps, because an implementer reads steps, not rationale. Headings, in this order:
 
 1. **Outcome.** The task in a sentence, what was decided, what changes and the practical consequence. A paragraph or two.
-2. **Current behaviour.** From the brief as it stands after the fact check: the components involved, what each does today, with file references. This is the ground the steps stand on. Note the revision inspected, per repo.
+2. **Current behaviour.** From part two of the brief as it stands after the fact check: the components involved, what each does today, with file references. This is the ground the steps stand on. Note the revision inspected, per repo.
 3. **Decisions.** A table with one row per decision: the decision; why, in a sentence that names the evidence or criterion; the strongest rejected alternative and why it lost, was deferred or was adopted in part. Number the rows; steps refer to them.
 4. **Scope and acceptance criteria.** What is delivered, explicit exclusions, and observable conditions for done, numbered. Name the failure cases the change must handle; the implementer builds no others.
 5. **Implementation plan.** Ordered steps. Each step has:
