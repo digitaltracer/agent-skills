@@ -12,15 +12,17 @@ Or copy a folder into `~/.claude/skills/`. You start each one with its slash com
 
 Runs a task past a council of coding agents in tabs you can watch: Claude, Codex and OpenCode, two to four of them, each on the model you name.
 
-- `plan` debates a design across the agents, from a brief you approve, to a plan with evidence another agent can carry out.
+- `plan` asks you what the code can't answer, then debates a design across the agents, from a brief you approve, to a plan with evidence another agent can carry out.
 - `implement` has one agent build the plan on the current branch, a commit per step.
 - `review` has the agents review the branch's diff against the plan. You get the findings that checked out, and the implementer applies the ones you pick, or all of them with `--autofix`.
-- `run` does all of it in order. `resume <task>` picks up an interrupted run.
+- `test` runs the tests a plan names, a fresh tester per test. You get the bugs that checked out, the implementer fixes the ones you pick, and those tests run again.
+- `run` does plan, implement and review in order. `resume <task>` picks up an interrupted run.
 
 ```
 /council plan <task> using claude with opus and codex
 /council implement --plan .agents/tasks/<task>/plan.md --worktree
 /council review using claude and codex
+/council test --plan .agents/tasks/<task>/plan.md
 /council run <task> --autofix using claude and codex
 ```
 
