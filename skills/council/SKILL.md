@@ -9,6 +9,8 @@ argument-hint: plan <task> using claude with fable and codex with astra | implem
 
 Drive a task through a council of coding agents and take responsibility for the result. This session leads: it interviews the user, writes the brief, verifies evidence, resolves technical disagreements, supervises the implementer and writes every deliverable. It never writes code; the implementer does. It does not advocate a fixed position. Agents run in tabs the user can watch, under herdr or, where that is not available, herdr-core (`hc`), in auto mode, so nothing waits on a prompt unless the CLI itself refuses an action.
 
+If your context opens with a summary of this conversation, a compaction has happened mid-run: before any other action, read the task's `state.md` and the files it lists, as "The state file" below says.
+
 The skill is split so a run only holds what it needs. All files sit beside this one:
 
 - `plan.md`: the planning stage, starting with the fact check of the brief. Read it once the panes are open in a plan.
@@ -19,6 +21,7 @@ The skill is split so a run only holds what it needs. All files sit beside this 
 - `scripts/round.sh`: runs a debate or review round and extracts the answers.
 - `scripts/implement.sh`: sends an implementer its steps or findings one turn at a time and returns when its context is past the limit.
 - `scripts/context.py`: reads an agent's context size from its CLI's session log.
+- `scripts/state-hook.sh`: prints the state file back into this session after a compaction.
 
 ## Usage
 
@@ -52,12 +55,34 @@ Stop and tell the user on any failure here. Open no panes.
 2. If the backend's skill is not in context, print it and follow it for command syntax and safety rules: `herdr --skill`, or `hc --skill` and `herdr-app --skill`.
 3. Validate the input against the subcommand: a roster of two to four agents of the three kinds where one is required, and none for `implement`; `--implementer` one agent of kind `claude` or `codex`, with `implement`, `review` or `run`; `--rounds` a positive integer; `--plan` an existing file; `--autofix` only with `review` or `run`; `--base` never with `run`; `resume` takes a task folder name and nothing else, and that folder must exist under `.agents/tasks/`. Expand shorthands: `astra` is `gpt-6-astra`, `sol` is `gpt-5.6-sol`; Claude aliases such as `opus`, `sonnet` and `fable` pass through. OpenCode needs `<provider>/<model>`; a bare name means ask which provider.
 4. Repos. The repository you were invoked in is the primary repo, and every deliverable goes there. Resolve each `--repo` with `git -C <path> rev-parse --show-toplevel`, keep the real path, and record its branch and HEAD. A repo named in the task text without `--repo` is a candidate; confirm it in the brief.
-5. `review`: read `review.md` now and do its preflight additions. `implement`: read `implement.md` now and do its preflight additions; once preflight is done it follows that file alone, since Phases 0 to 5 are for `plan` and `review`.
+5. `review`: read `review.md` now and do its preflight additions. `implement`: read `implement.md` now and do its preflight additions; once preflight is done it follows that file alone, since Phases 0 to 5 are for `plan` and `review`, and keeps the state file as every stage does.
 6. The task folder name. For `plan` and `run`, choose one before the interview and propose it in the brief: two to four words that say what the task is, lowercase with hyphens, such as `push-outbox` or `android-pairing`; the user may change it at approval. For `implement`, the folder that holds the plan. For `review`, the folder whose `plan.md` changed on the branch, else the branch name with `/` replaced by `-`, else the short commit hash when HEAD is detached. Agent names are the first 12 characters of the folder name plus a role suffix: `-a1`, `-a2` and so on for debaters, `-r1`, `-r2` and so on for reviewers, both in roster order, and `-impl` for the first implementer, then `-impl2`, `-impl3` and so on for each one that follows it in the task, fix turns included. Debaters and reviewers never share a suffix, because a `run` has both alive at once. Names must be unique among live agents, so check first as the backend's panes file says; panes from an earlier run may still be open.
 7. Folders. Two:
    - `D`, the task folder, `.agents/tasks/<task>/` in the primary repo, created once the name is known. If it exists from an earlier run, append `-2`, `-3` and so on; never overwrite. It holds everything about the task: the brief, the record, the plan and the review reports at its top level, and one subfolder per stage, `facts/`, `debate/`, `implement/` and `review/`, with prompts, answers, drafts and turn reports. It is inside the tree, so agents read it without extra permissions. The user decides what of it to commit.
    - `S`, scratch: `$D/.scratch`, made with `mkdir -p "$S" && printf '*\n' > "$S/.gitignore"`, so git ignores everything in it and it stays out of commits and searches. It holds diffs, wait results, raw transcripts and OpenCode's config file. It is inside the checkout because Claude Code stops at a trust dialog, in every session, for a folder outside the repos it already trusts. It is deleted when the run ends, as Cleanup says, so nothing that matters lives only there. Before making it, delete what abandoned runs left in this checkout, scratch folders untouched for seven days: `find "<primary repo>/.agents/tasks" -maxdepth 2 -type d -name .scratch -mtime +6 -prune -exec rm -rf {} +`. Its path goes into the record's Paths block; if the task folder is renamed, it moves with it.
 8. Start `$D/record.md` with the invocation line verbatim, a Paths block, the start time, and a line for each stage as it starts and ends, with the time and the outcome. The Paths block holds the task folder, the scratch folder, each repo's checkout and, as they are created, the plan file and the report file, since a worktree or a later review can move or number them; every later reference to those goes through it, never through a rebuilt name.
+
+9. Start `$D/state.md` as "The state file" says.
+
+## The state file
+
+A long run fills this session's context, and Claude Code then compacts it without notice. The summary keeps the gist and drops what a run depends on: which turn is in flight, which terminal an agent is in, what the user said in passing. `$D/state.md` is the handoff this session writes to itself. The record is the history and only grows. The state file holds the present, is overwritten whole each time, and stays under a page. It lives in `$D`, not in scratch.
+
+It opens with two lines of their own, which the hook matches on: `session: <id>` with this session's id, which is `${CLAUDE_SESSION_ID}`, and `status: active`. If that id shows here as a placeholder and not as an id, take it from `echo "$CLAUDE_CODE_SESSION_ID"`. Then:
+
+- **Where the run is.** The subcommand, the stage, and the last thing finished, such as "review, round 1 answered, synthesis not written".
+- **Next action.** What you were about to do, concretely enough to do it cold: the command to run, the file to write, the question to put.
+- **In flight.** A script running in the background, with its command and what each way it can end means, or the turn an agent is working on.
+- **Agents.** Each live one: name, role, kind, model, terminal or pane, tab, session id.
+- **From the user.** Every instruction, decision and preference the user has given in this run that the brief or the plan does not yet carry, in their words where short, such as "queue the first two steps only until the probe has run". A line leaves this list only when the brief or the plan says the same thing.
+- **Waiting on the user.** Each open question, with your recommendation.
+- **Read again.** The paths to read after a compaction: this file, the stage file, `panes.md` and the backend's panes file while agents are still to be opened, inspected or closed, the record, and the brief or the plan.
+
+A checkpoint is any of these, and at each one the state file is rewritten before anything else happens: preflight ends; an interview question is answered; the brief is approved; a round's synthesis is written; a script is started, and a script returns; an agent is started or closed; the user decides or instructs something; and a wait on the user begins. Compaction gives no notice, so there is no writing it "before the compact". It is current only if the last checkpoint wrote it.
+
+After a compaction, `scripts/state-hook.sh` prints the state file into your context. It runs as a SessionStart hook with the matcher `compact`, once `~/.claude/settings.json` has an entry for it, and prints nothing in a session that is not running a council task. Claude Code cuts a hook's output at 10,000 characters, which is one more reason the file stays under a page. Do not rely on the hook alone. Whenever your context opens with a summary of this conversation, or you find you no longer hold the text of this file, read `$D/state.md`, then everything under Read again, before any other action. Then check Next action against the files on disk the way Resume does, because the compaction may have come between an action and its checkpoint. Never send a prompt again or start a script again on the state file's word alone: look for the status file, the answer or the commit first.
+
+When the run ends with its outcome written, set `status: ended`, so the hook stops printing it. Leave it `active` when the run stops early.
 
 ## Phase 0: the interview and the brief
 
@@ -212,6 +237,8 @@ The pipeline asks the user only in the interview, at the brief, at a fact check 
 
 `resume <task>` continues an interrupted run from `.agents/tasks/<task>/`. It takes no roster or flags: in `$D/record.md` the invocation line says what was asked, the roster names the agents, and the Paths block says where everything is. Preflight still applies. `$S` is not fresh, and may be gone if the seven-day sweep or the OS removed it: recreate the recorded path as in preflight, regenerate the diffs there from the recorded base and HEAD, write the permission and config files again for any agent that has to be restarted, and ignore lost raw transcripts, since answers are on disk.
 
+Read `$D/state.md` first when the task has one, and put this session's id on its `session:` line. It says where the run was, which agents were live and what the user had asked for along the way. It is a note, not proof: the files decide how far the run got.
+
 Find the furthest point reached from what exists, in this order, and continue from there under the original subcommand:
 
 - `interview.md` with no `brief.md`: the interview was under way. Read the answers it holds and go on from the first question still open.
@@ -238,6 +265,6 @@ Agents that are still alive are reused, so a reviewer mid-round keeps its contex
 
 Leave the debaters' and reviewers' tabs and `$D` in place so the user can read them. The backend's inspection commands keep working; closing an agent's tab ends that agent. Close no tab yourself except an implementer's, at the points `implement.md` and `review.md` name: after its work is checked, with its transcript saved in the task folder. End the record with a Timing section: each stage and round with its start, end and duration, and each implementer with its turns and its last context size, from the scripts' `timing.tsv` and `context.tsv` files and the stage lines.
 
-Then, when the run has ended with its outcome written, which in `run` is after the last stage, delete scratch: `rm -rf "$D/.scratch"`. The answers, reports and record are in `$D`, and the diffs can be written again from the recorded base and HEAD. Keep it when the run stops early, whether blocked, failed or waiting on the user: the raw transcripts are the evidence, and `resume` continues from there.
+Then, when the run has ended with its outcome written, which in `run` is after the last stage, set `status: ended` in the state file and delete scratch: `rm -rf "$D/.scratch"`. The answers, reports and record are in `$D`, and the diffs can be written again from the recorded base and HEAD. Keep it when the run stops early, whether blocked, failed or waiting on the user: the raw transcripts are the evidence, and `resume` continues from there.
 
 The final message gives the outcome, the deliverable paths, material blockers or verification limits, the path of `$D`, and whether scratch was deleted or, when kept, its path.
