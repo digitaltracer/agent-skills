@@ -3,6 +3,8 @@
 # The backend is herdr when HERDR_ENV=1, else hc when HC_TERMINAL_ID is set; COUNCIL_BACKEND
 # overrides. A target is an agent name under herdr and a terminal id such as t7 under hc.
 # Needs T, the wait timeout in milliseconds, set by the caller.
+# be_open and be_close, used by test.sh alone, open and close an agent's tab; every other tab is
+# opened by the orchestrator as the panes files say.
 
 BACKEND="${COUNCIL_BACKEND:-}"
 if [ -z "$BACKEND" ]; then
@@ -100,5 +102,54 @@ be_outcome() {
           esac ;;
         *) echo "error:${reason:-unknown}" ;;
       esac ;;
+  esac
+}
+
+# be_open <name> <folder> <out-prefix> <kind> <flag>...: open a tab named council-<name> in
+# <folder> with the agent running in it, and wait until it is ready. Sets BE_TAB and BE_TARGET,
+# the tab id and what the other be_ functions take, and BE_STATE: ready, blocked or error:<why>.
+# Call it directly, never in $(...), or the variables are lost.
+be_open() {
+  local name="$1" folder="$2" out="$3" kind="$4" argv space pane code; shift 4
+  BE_TAB="" BE_TARGET="" BE_STATE=""
+  case "$BACKEND" in
+    hc)
+      space=$(hc get "$HC_TERMINAL_ID" 2>/dev/null | jq -r '.labels["herdr.space"] // empty')
+      [ -n "$space" ] || { BE_STATE="error:no_space"; return; }
+      if [ "$kind" = codex ]; then argv=$(jq -cn '$ARGS.positional' --args -- "$kind" --no-daemon "$@")
+      else argv=$(jq -cn '$ARGS.positional' --args -- "$kind" "$@"); fi
+      herdr-app do tab.new --name "council-$name" --space "$space" --folder "$folder" --argv "$argv" > "$out.start.json" 2>&1
+      BE_TAB=$(jq -r '.tab // empty' "$out.start.json" 2>/dev/null)
+      BE_TARGET=$(jq -r '.terminal // empty' "$out.start.json" 2>/dev/null)
+      [ -n "$BE_TAB" ] && [ -n "$BE_TARGET" ] || { BE_STATE="error:no_tab"; return; }
+      hc wait --json --timeout 90 "$BE_TARGET" > "$out.ready.json" 2>&1 ;;
+    herdr)
+      herdr tab create --workspace "$HERDR_WORKSPACE_ID" --cwd "$folder" --label "council-$name" --no-focus > "$out.tab.json" 2>&1
+      BE_TAB=$(jq -r '.result.tab | if type == "object" then (.tab_id // .id) else . end // empty' "$out.tab.json" 2>/dev/null)
+      pane=$(jq -r '.result.root_pane | if type == "object" then (.pane_id // .id) else . end // empty' "$out.tab.json" 2>/dev/null)
+      [ -n "$BE_TAB" ] && [ -n "$pane" ] || { BE_STATE="error:no_tab"; return; }
+      BE_TARGET="$name"
+      herdr agent start "$name" --kind "$kind" --pane "$pane" -- "$@" > "$out.ready.json" 2>&1
+      code=$(jq -r '.error.code // empty' "$out.ready.json" 2>/dev/null)
+      # A start that timed out has usually left the agent up without its name attached.
+      if [ "$code" = timeout ]; then
+        herdr agent rename "$pane" "$name" > "$out.rename.json" 2>&1
+        herdr agent wait "$name" --until idle --timeout 60000 > "$out.ready.json" 2>&1
+      elif [ "$code" = agent_not_ready ]; then BE_STATE=blocked; return
+      fi
+      herdr tab focus "$BE_TAB" > /dev/null 2>&1 ;;
+  esac
+  BE_STATE=$(be_outcome "$out.ready.json")
+  case "$BE_STATE" in
+    settled) BE_STATE=ready ;;
+    timeout) BE_STATE="error:not_ready" ;;
+  esac
+}
+
+# be_close <tab>: close an agent's tab, which ends the agent.
+be_close() {
+  case "$BACKEND" in
+    hc) herdr-app do tab.close --id "$1" > /dev/null 2>&1 ;;
+    herdr) herdr tab close "$1" > /dev/null 2>&1 ;;
   esac
 }

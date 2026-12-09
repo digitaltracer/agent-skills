@@ -49,6 +49,8 @@ The scripts take each agent as `<name>=<terminal>`: `round.sh run "$D/<stage>" "
 
 Inspect an agent with `hc get <terminal>` and `hc read <terminal> --lines 120`. While an agent is working or blocked, `hc read` returns only the visible screen. An agent is alive for `resume` when `hc get <terminal>` shows `state: live` and a status from the right app; a live terminal with no status is a shell whose agent exited.
 
+`test.sh` opens and closes its testers' tabs itself, with the same commands. A tester's name, terminal, tab and session id are in `$D/test/<id>/agent` while its tab is open.
+
 Never use `hc send --force` or `hc keys` on an agent: both can answer a dialog that is the user's to answer.
 
 ## Closing an implementer's tab

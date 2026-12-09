@@ -34,7 +34,7 @@ Focus the first agent's tab with `herdr tab focus <tab id>` so the user can watc
 
 ## Scripts and inspection
 
-The scripts take each agent by its name: `round.sh run "$D/<stage>" "$S" <N> <name>...`. Inspect an agent with `herdr agent get <name>` and `herdr agent read <name> --source recent-unwrapped --lines 120`. An agent is alive for `resume` when `herdr agent list` shows its name.
+The scripts take each agent by its name: `round.sh run "$D/<stage>" "$S" <N> <name>...`. Inspect an agent with `herdr agent get <name>` and `herdr agent read <name> --source recent-unwrapped --lines 120`. An agent is alive for `resume` when `herdr agent list` shows its name. `test.sh` opens and closes its testers' tabs itself, with the same commands; a tester's name, tab and session id are in `$D/test/<id>/agent` while its tab is open.
 
 ## Closing an implementer's tab
 

@@ -104,7 +104,7 @@ You are $name. Your standing instructions are in $Q/brief.md. If you have not re
 
 This turn: $task
 
-Do this and nothing beyond it, then stop. The next turn arrives as its own message. If this turn's work is already committed, do not redo it: check it and report it.
+Do this and nothing beyond it, then stop. The next turn arrives as its own message. If this turn's work is already committed, or its result already recorded, do not redo it: check it and report it.
 
 End with the turn report your standing instructions describe. It opens with a line containing only IMPLEMENT $name $tag and closes with a line containing only END IMPLEMENT $tag, and the line before the closing one is STATUS: done or STATUS: blocked.
 EOF
