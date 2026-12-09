@@ -11,7 +11,7 @@ Drive a task through a council of coding agents and take responsibility for the 
 
 The skill is split so a run only holds what it needs. All files sit beside this one:
 
-- `plan.md`: the planning stage. Read it at Phase 2 of a plan.
+- `plan.md`: the planning stage, starting with the fact check of the brief. Read it once the panes are open in a plan.
 - `implement.md`: the implementation stage. Read it when implement starts.
 - `review.md`: the review stage, the fixes and the fix check. Read it at preflight of a review.
 - `panes.md`: roles, permissions and each CLI's flags. Read it at Phase 1.
@@ -42,7 +42,7 @@ The implementer is given with `--implementer <kind> [with <model>]`, kind `claud
 
 Flags: `--repo <path>` adds another repository the task spans; repeatable. `--plan <path>` names the plan to implement or review; omitted, the stage looks for one. `--base <ref>` is the review diff base in every repo, default `main`; `run` records HEAD before the implementer starts and reviews from there, so `--base` is not accepted with `run`. `--rounds N` is a hard cap on debate or review rounds, never extended. `--autofix` has the implementer apply every verified, in-scope review finding at or above the fix threshold without asking; `review.md` has the scoring. `--worktree` has the implementer work in a new worktree on a new branch instead of the current checkout. Free text after `review` is notes for the reviewers, see `review.md`.
 
-Rounds: two by default. A third only when you can name the missing fact and say how it would change the decision. Never more than three without an explicit `--rounds`.
+Rounds: two by default. A third only when you can name the missing fact and say how it would change the decision. Never more than three without an explicit `--rounds`. The fact check that opens a plan is one or two passes of its own and counts against none of this.
 
 ## Preflight
 
@@ -55,7 +55,7 @@ Stop and tell the user on any failure here. Open no panes.
 5. `review`: read `review.md` now and do its preflight additions. `implement`: read `implement.md` now and do its preflight additions; once preflight is done it follows that file alone, since Phases 0 to 5 are for `plan` and `review`.
 6. The task folder name. For `plan` and `run`, propose one in the brief: two to four words that say what the task is, lowercase with hyphens, such as `push-outbox` or `android-pairing`; the user may change it at approval. For `implement`, the folder that holds the plan. For `review`, the folder whose `plan.md` changed on the branch, else the branch name with `/` replaced by `-`, else the short commit hash when HEAD is detached. Agent names are the first 12 characters of the folder name plus a role suffix: `-a1`, `-a2` and so on for debaters, `-r1`, `-r2` and so on for reviewers, both in roster order, and `-impl` for the first implementer, then `-impl2`, `-impl3` and so on for each one that follows it in the task, fix turns included. Debaters and reviewers never share a suffix, because a `run` has both alive at once. Names must be unique among live agents, so check first as the backend's panes file says; panes from an earlier run may still be open.
 7. Folders. Two:
-   - `D`, the task folder, `.agents/tasks/<task>/` in the primary repo, created once the name is known. If it exists from an earlier run, append `-2`, `-3` and so on; never overwrite. It holds everything about the task: the brief, the record, the plan and the review reports at its top level, and one subfolder per stage, `debate/`, `implement/` and `review/`, with prompts, answers, drafts and turn reports. It is inside the tree, so agents read it without extra permissions. The user decides what of it to commit.
+   - `D`, the task folder, `.agents/tasks/<task>/` in the primary repo, created once the name is known. If it exists from an earlier run, append `-2`, `-3` and so on; never overwrite. It holds everything about the task: the brief, the record, the plan and the review reports at its top level, and one subfolder per stage, `facts/`, `debate/`, `implement/` and `review/`, with prompts, answers, drafts and turn reports. It is inside the tree, so agents read it without extra permissions. The user decides what of it to commit.
    - `S`, scratch: `$D/.scratch`, made with `mkdir -p "$S" && printf '*\n' > "$S/.gitignore"`, so git ignores everything in it and it stays out of commits and searches. It holds diffs, wait results, raw transcripts and OpenCode's config file. It is inside the checkout because Claude Code stops at a trust dialog, in every session, for a folder outside the repos it already trusts. It is deleted when the run ends, as Cleanup says, so nothing that matters lives only there. Before making it, delete what abandoned runs left in this checkout, scratch folders untouched for seven days: `find "<primary repo>/.agents/tasks" -maxdepth 2 -type d -name .scratch -mtime +6 -prune -exec rm -rf {} +`. Its path goes into the record's Paths block; if the task folder is renamed, it moves with it.
 8. Start `$D/record.md` with the invocation line verbatim, a Paths block, the start time, and a line for each stage as it starts and ends, with the time and the outcome. The Paths block holds the task folder, the scratch folder, each repo's checkout and, as they are created, the plan file and the report file, since a worktree or a later review can move or number them; every later reference to those goes through it, never through a rebuilt name.
 
@@ -69,12 +69,14 @@ Only `plan` and `run` have a brief; it is what the debaters work from. `review` 
 - **Binding rules.** The rules in the repos' `AGENTS.md`, `CLAUDE.md` or equivalent that constrain the decision, such as fail closed or additive API changes only, cited by file.
 - **Criteria.** The user's decision criteria. If none were given, say so and state what you will optimise for.
 - **Non-goals.** What the debate will not decide or touch.
-- **Known facts.** Things already verified that agents should not re-litigate, including rules that changed after an earlier plan was written.
+- **Known facts.** Things you have verified, including rules that changed after an earlier plan was written. The debaters test them once in the fact check. After it an agent reopens one only with a file reference that contradicts it.
 - **Questions.** What you could not settle from the repos, each marked for the agents or for the user.
 
-Then show the brief to the user in full and wait. They approve it, edit it, rename the task, or answer its questions; apply what they say to `$D/brief.md`, rename the folder if the name changed, note the approval and its time in the record, and only then open panes. The approved brief is the contract: every prompt carries it, every agent starts from it, and the plan's "Current behaviour" section comes from it.
+Number every statement of fact under Repos, Binding rules and Known facts as C1, C2 and so on, one checkable statement each, with its file reference. The debaters answer the fact check by these numbers. Task, Criteria and Non-goals are the user's and carry no numbers.
 
-**Revising the brief.** Agents may flag an area outside the brief in one line under Assumptions. After each round, collect those lines. When two agents flag the same area, or one does with a file reference that shows it bears on the decision, verify it in the code. If it is real and inside the approved task, append a dated "Revised" section to the brief and carry it into the next round's prompts. If it would cross a non-goal, stop and ask the user before widening; the brief they approved is the scope.
+Then show the brief to the user in full and wait. They approve it, edit it, rename the task, or answer its questions; apply what they say to `$D/brief.md`, rename the folder if the name changed, note the approval and its time in the record, and only then open panes. The approved brief is the contract for the task and its scope: every prompt carries it, every agent starts from it, and the plan's "Current behaviour" section comes from it. Its numbered claims are still only your reading of the code. The user's approval does not verify them, so the debaters check them before round one, as `plan.md` says under "The fact check".
+
+**Revising the brief.** The fact check corrects what the brief states wrongly, once, before the debate. This rule covers what turns up later. Agents may flag an area outside the brief in one line under Assumptions. After each round, collect those lines. When two agents flag the same area, or one does with a file reference that shows it bears on the decision, verify it in the code. If it is real and inside the approved task, append a dated "Revised" section to the brief and carry it into the next round's prompts. If it would cross a non-goal, stop and ask the user before widening; the brief they approved is the scope.
 
 ## Phase 1: open the panes
 
@@ -86,6 +88,10 @@ git ls-files --others --exclude-standard | grep -v '^\.agents/' | while read -r 
 ```
 
 Then read `panes.md` and the backend's panes file and follow them. Record the roster, with each agent's name, kind, model, tab and pane, or tab and terminal under hc, at the top of `$D/record.md`.
+
+## Before round one: the fact check
+
+Only `plan` and `run` have one, since only they have a brief. Read `plan.md` now and follow "The fact check": the debaters verify the brief's numbered claims against the code, look for what it left out and test its premise, and you settle each point by reading the code again. The debate starts from the brief as it stands afterwards. A position built on a wrong claim gets defended in later rounds, so no debate round runs before this is done.
 
 ## Phase 2: round one is blind
 
@@ -165,12 +171,12 @@ Before saving, read the deliverable as that outside reader. Remove process narra
 
 `run` is the stages in order, each under its own stage file and the rules above, in one task folder:
 
-1. The brief, approved by the user, then the plan through Phase 5. The plan is saved before anything else happens.
+1. The brief, approved by the user, then the fact check, then the plan through Phase 5. The plan is saved before anything else happens.
 2. Implement, per `implement.md`.
 3. Review, per `review.md`, by fresh reviewers in new tabs. Then the fix gate, or `--autofix`.
 4. The fixes by a fresh implementer, the fix check by the same reviewers, and the closing check, all per `review.md`.
 
-The pipeline asks for confirmation only at the brief, at a plan with blockers, and at the fix gate without `--autofix`. It stops where a stage stops: a blocked implementer, a verification failure, or a question only the user can answer. Report what is in place and how to resume with the single-stage subcommands.
+The pipeline asks for confirmation only at the brief, at a fact check that changes the task or breaks its premise, at a plan with blockers, and at the fix gate without `--autofix`. It stops where a stage stops: a blocked implementer, a verification failure, or a question only the user can answer. Report what is in place and how to resume with the single-stage subcommands.
 
 ## Resume
 
@@ -179,6 +185,7 @@ The pipeline asks for confirmation only at the brief, at a plan with blockers, a
 Find the furthest point reached from what exists, in this order, and continue from there under the original subcommand:
 
 - `brief.md` with no approval line in the record: show the brief again and wait.
+- `facts/rF1/status.tsv` or `facts/rF2/status.tsv`: that fact check pass ran. If the record has no line saying the fact check ended, settle the claims from the answers on disk first, then run pass two if `plan.md` calls for it. A task folder with a `debate/` round and no `facts/` folder predates the fact check; continue it without one.
 - `debate/r<N>/status.tsv`: the script writes it only when round N is over, so the round ran. If the record holds the round's synthesis, continue to the next round or to Phase 5; otherwise synthesize from the answers on disk first.
 - the plan file named in the Paths block: the plan stage is done.
 - `implement/queue.tsv` without `implement/verification.md`: the build was under way. Each `implement/<id>/status` that says `done` is a finished turn, `implement/current` names a turn that was in flight, and `implement/status`, which the script deletes when it starts and writes when it returns, says why it last returned. Without it the script may still be running, or died. If the newest implementer in the record is alive, continue with the script's `wait` form when `current` exists and `run` otherwise. If it is gone, check its work as `implement.md` says for a replaced implementer, start the next one and `run`.
