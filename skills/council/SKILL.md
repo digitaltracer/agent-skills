@@ -1,15 +1,13 @@
 ---
 name: council
-description: Drive a task through a council of coding agents in live Herdr or herdr-core (hc) tabs. plan debates a design across Claude, Codex and OpenCode from a user-approved brief to an evidence-backed plan another agent can execute; implement has one agent at a time build a plan on the current branch, a step per turn with a commit each, replacing the agent with a fresh one before its context fills; review cross-reviews branch diffs against their plan, reports verified findings, and has the implementer apply the ones the user picks or all with --autofix; test runs a plan's tests with a fresh tester per test, reports verified bugs and has the implementer fix the ones the user picks; run chains plan, implement and review.
+description: Drive a task through a council of coding agents in live Herdr or herdr-core (hc) tabs. plan debates a design across Claude, Codex and OpenCode from a user-approved brief to an evidence-backed plan another agent can execute; implement has one agent at a time build a plan on the current branch, a step per turn with a commit each, replacing the agent with a fresh one before its context fills; review cross-reviews branch diffs against their plan, reports verified findings, and has the implementer apply the ones the user picks or all with --autofix; test runs a plan's tests with a fresh tester per test, reports verified bugs and has the implementer fix the ones the user picks; run chains plan, implement and review; handoff saves the run and restarts this session in its own tab before its context fills.
 disable-model-invocation: true
-argument-hint: plan <task> using claude with fable and codex with astra | implement [--plan <file>] [--implementer codex with astra] [--worktree] | review [notes] [--plan <file>] [--base <ref>] [--autofix] [--implementer claude] using claude and codex | test [notes] [--plan <file>] [--tester claude with sonnet] [--autofix] | run <task> [--autofix] [--worktree] using claude and codex
+argument-hint: plan <task> using claude with fable and codex with astra | implement [--plan <file>] [--implementer codex with astra] [--worktree] | review [notes] [--plan <file>] [--base <ref>] [--autofix] [--implementer claude] using claude and codex | test [notes] [--plan <file>] [--tester claude with sonnet] [--autofix] | run <task> [--autofix] [--worktree] using claude and codex | handoff
 ---
 
 # Council
 
 Drive a task through a council of coding agents and take responsibility for the result. This session leads: it interviews the user, writes the brief, verifies evidence, resolves technical disagreements, supervises the implementer and writes every deliverable. It never writes code; the implementer does. It does not advocate a fixed position. Agents run in tabs the user can watch, under herdr or, where that is not available, herdr-core (`hc`), in auto mode, so nothing waits on a prompt unless the CLI itself refuses an action.
-
-If your context opens with a summary of this conversation, a compaction has happened mid-run: before any other action, read the task's `state.md` and the files it lists, as "The state file" below says.
 
 The skill is split so a run only holds what it needs. All files sit beside this one:
 
@@ -23,7 +21,7 @@ The skill is split so a run only holds what it needs. All files sit beside this 
 - `scripts/implement.sh`: sends an implementer its steps or findings one turn at a time and returns when its context is past the limit.
 - `scripts/test.sh`: runs a test list with a fresh tester per test, opening and closing each tester's tab.
 - `scripts/context.py`: reads an agent's context size from its CLI's session log.
-- `scripts/state-hook.sh`: prints the state file back into this session after a compaction.
+- `scripts/handoff.sh`: measures this session's context at the end of every turn, and restarts this session in its tab on a handoff.
 
 ## Usage
 
@@ -39,9 +37,10 @@ The skill is split so a run only holds what it needs. All files sit beside this 
 /council run <task> using claude and codex
 /council run <task> --autofix --worktree --repo ../mirror using claude with opus and codex
 /council resume user-sync
+/council handoff
 ```
 
-Subcommands: `plan` debates a task to a plan. `implement` has one agent at a time build an existing plan, step by step. `review` cross-reviews branch diffs against their plan, reports verified findings, and has an implementer apply the selected ones, checked by the same reviewers. `test` runs the tests a plan names, one fresh tester per test, reports verified bugs, and has an implementer fix the selected ones before those tests run again. `run` chains the first three in order: interview, brief, plan, implement, review, fixes, fix check. It does not test. `resume <task>` continues an interrupted run from its task folder.
+Subcommands: `plan` debates a task to a plan. `implement` has one agent at a time build an existing plan, step by step. `review` cross-reviews branch diffs against their plan, reports verified findings, and has an implementer apply the selected ones, checked by the same reviewers. `test` runs the tests a plan names, one fresh tester per test, reports verified bugs, and has an implementer fix the selected ones before those tests run again. `run` chains the first three in order: interview, brief, plan, implement, review, fixes, fix check. It does not test. `resume <task>` continues an interrupted run from its task folder. `handoff` saves the run this session is leading and restarts the session in its own tab, as "Handing off" says.
 
 The roster is everything after the last `using`. Entries are separated by `and`, each `claude`, `codex` or `opencode` with an optional `with <model>`; omit the model and the CLI uses whatever it is configured for. Two to four agents. It names the debaters in `plan` and the reviewers in `review` and `run`, never the implementer. `implement` and `test` take no roster.
 
@@ -59,7 +58,7 @@ Stop and tell the user on any failure here. Open no panes.
 
 1. Choose the backend. `HERDR_ENV` is `1`: herdr. Otherwise `HC_TERMINAL_ID` is set: hc, which is herdr-core with the Herdr app. Neither: say this skill has to run from a Claude Code session inside a Herdr pane or a herdr-core terminal, and run no command of either. The variables decide, not which binaries are installed. Write the backend into the record; `resume` uses the one recorded, and stops if this session is not in it. Wherever this skill says to inspect an agent, the commands are in the backend's panes file.
 2. If the backend's skill is not in context, print it and follow it for command syntax and safety rules: `herdr --skill`, or `hc --skill` and `herdr-app --skill`.
-3. Validate the input against the subcommand: a roster of two to four agents of the three kinds where one is required, and none for `implement` or `test`; `--implementer` one agent of kind `claude` or `codex`, with `implement`, `review`, `test` or `run`; `--tester` kind `claude`, with `test` alone; `--rounds` a positive integer; `--plan` an existing file; `--autofix` only with `review`, `test` or `run`; `--base` never with `run`; `resume` takes a task folder name and nothing else, and that folder must exist under `.agents/tasks/`. Expand shorthands: `astra` is `gpt-6-astra`, `sol` is `gpt-5.6-sol`; Claude aliases such as `opus`, `sonnet` and `fable` pass through. OpenCode needs `<provider>/<model>`; a bare name means ask which provider.
+3. Validate the input against the subcommand: a roster of two to four agents of the three kinds where one is required, and none for `implement` or `test`; `--implementer` one agent of kind `claude` or `codex`, with `implement`, `review`, `test` or `run`; `--tester` kind `claude`, with `test` alone; `--rounds` a positive integer; `--plan` an existing file; `--autofix` only with `review`, `test` or `run`; `--base` never with `run`; `resume` takes a task folder name and nothing else, and that folder must exist under `.agents/tasks/`; `handoff` takes nothing, runs no preflight and goes straight to "Handing off". Expand shorthands: `astra` is `gpt-6-astra`, `sol` is `gpt-5.6-sol`; Claude aliases such as `opus`, `sonnet` and `fable` pass through. OpenCode needs `<provider>/<model>`; a bare name means ask which provider.
 4. Repos. The repository you were invoked in is the primary repo, and every deliverable goes there. Resolve each `--repo` with `git -C <path> rev-parse --show-toplevel`, keep the real path, and record its branch and HEAD. A repo named in the task text without `--repo` is a candidate; confirm it in the brief.
 5. `review`: read `review.md` now and do its preflight additions. `implement`: read `implement.md` now and do its preflight additions; once preflight is done it follows that file alone, since Phases 0 to 5 are for `plan` and `review`, and keeps the state file as every stage does. `test`: read `test.md` now and do its preflight additions; it follows that file alone in the same way.
 6. The task folder name. For `plan` and `run`, choose one before the interview and propose it in the brief: two to four words that say what the task is, lowercase with hyphens, such as `push-outbox` or `android-pairing`; the user may change it at approval. For `implement` and `test`, the folder that holds the plan. For `review`, the folder whose `plan.md` changed on the branch, else the branch name with `/` replaced by `-`, else the short commit hash when HEAD is detached. Agent names are the first 12 characters of the folder name plus a role suffix: `-a1`, `-a2` and so on for debaters, `-r1`, `-r2` and so on for reviewers, both in roster order, and `-impl` for the first implementer, then `-impl2`, `-impl3` and so on for each one that follows it in the task, fix turns included. Testers are named by the test script: the same prefix and the test's id, such as `-t03`. Debaters and reviewers never share a suffix, because a `run` has both alive at once. Names must be unique among live agents, so check first as the backend's panes file says; panes from an earlier run may still be open.
@@ -69,12 +68,13 @@ Stop and tell the user on any failure here. Open no panes.
 8. Start `$D/record.md` with the invocation line verbatim, a Paths block, the start time, and a line for each stage as it starts and ends, with the time and the outcome. The Paths block holds the task folder, the scratch folder, each repo's checkout and, as they are created, the plan file and the report file, since a worktree or a later review can move or number them; every later reference to those goes through it, never through a rebuilt name.
 
 9. Start `$D/state.md` as "The state file" says.
+10. The handoff works only when Claude Code leads. If `echo "$CLAUDE_CODE_SESSION_ID"` prints nothing, this session is not Claude Code: tell the user once that nothing measures its context and that it cannot hand off, and go on. Otherwise check that the context hook is registered: `grep -q 'council/scripts/handoff.sh hook' ~/.claude/settings.json`. If it is not, tell the user once that nothing will measure this session's context, point them at the entry under "Handing off", and go on.
 
 ## The state file
 
-A long run fills this session's context, and Claude Code then compacts it without notice. The summary keeps the gist and drops what a run depends on: which turn is in flight, which terminal an agent is in, what the user said in passing. `$D/state.md` is the handoff this session writes to itself. The record is the history and only grows. The state file holds the present, is overwritten whole each time, and stays under a page. It lives in `$D`, not in scratch.
+A long run fills this session's context, and nothing empties it while the run goes on. So this session is replaced the way an implementer is: it writes down what it holds, its tab is cleared, and a fresh session takes the run over from the files, as "Handing off" says. `$D/state.md` is what it writes down. The record is the history and only grows. The state file holds the present, is overwritten whole each time, and stays under a page. It lives in `$D`, not in scratch.
 
-It opens with two lines of their own, which the hook matches on: `session: <id>` with this session's id, which is `${CLAUDE_SESSION_ID}`, and `status: active`. If that id shows here as a placeholder and not as an id, take it from `echo "$CLAUDE_CODE_SESSION_ID"`. Then:
+It opens with two lines of their own: `session: <id>` with this session's id, which is `${CLAUDE_SESSION_ID}`, and `status: active`. If that id shows here as a placeholder and not as an id, take it from `echo "$CLAUDE_CODE_SESSION_ID"`. Then:
 
 - **Where the run is.** The subcommand, the stage, and the last thing finished, such as "review, round 1 answered, synthesis not written".
 - **Next action.** What you were about to do, concretely enough to do it cold: the command to run, the file to write, the question to put.
@@ -82,13 +82,44 @@ It opens with two lines of their own, which the hook matches on: `session: <id>`
 - **Agents.** Each live one: name, role, kind, model, terminal or pane, tab, session id.
 - **From the user.** Every instruction, decision and preference the user has given in this run that the brief or the plan does not yet carry, in their words where short, such as "queue the first two steps only until the probe has run". A line leaves this list only when the brief or the plan says the same thing.
 - **Waiting on the user.** Each open question, with your recommendation.
-- **Read again.** The paths to read after a compaction: this file, the stage file, `panes.md` and the backend's panes file while agents are still to be opened, inspected or closed, the record, and the brief or the plan.
+- **Learned.** What the next session needs and no file holds: a command that worked here, such as how the tests run; a check already made and what it showed, so it is not made twice; a fact about the environment. This task only: other work this session did is not carried.
+- **Read again.** The paths the next session reads first: this file, the stage file, `panes.md` and the backend's panes file while agents are still to be opened, inspected or closed, the record, and the brief or the plan.
 
-A checkpoint is any of these, and at each one the state file is rewritten before anything else happens: preflight ends; an interview question is answered; the brief is approved; a round's synthesis is written; a script is started, and a script returns; an agent is started or closed; the user decides or instructs something; and a wait on the user begins. Compaction gives no notice, so there is no writing it "before the compact". It is current only if the last checkpoint wrote it.
+A checkpoint is any of these, and at each one the state file is rewritten before anything else happens: preflight ends; an interview question is answered; the brief is approved; a round's synthesis is written; a script is started, and a script returns; an agent is started or closed; the user decides or instructs something; a wait on the user begins; and a run is resumed. A handoff can come at the end of any turn, and the user can clear the tab at any moment, so the file is current only if the last checkpoint wrote it.
 
-After a compaction, `scripts/state-hook.sh` prints the state file into your context. It runs as a SessionStart hook with the matcher `compact`, once `~/.claude/settings.json` has an entry for it, and prints nothing in a session that is not running a council task. Claude Code cuts a hook's output at 10,000 characters, which is one more reason the file stays under a page. Do not rely on the hook alone. Whenever your context opens with a summary of this conversation, or you find you no longer hold the text of this file, read `$D/state.md`, then everything under Read again, before any other action. Then check Next action against the files on disk the way Resume does, because the compaction may have come between an action and its checkpoint. Never send a prompt again or start a script again on the state file's word alone: look for the status file, the answer or the commit first.
+When the run ends with its outcome written, set `status: ended`: the restart refuses a task whose state file is not active. Leave it `active` when the run stops early.
 
-When the run ends with its outcome written, set `status: ended`, so the hook stops printing it. Leave it `active` when the run stops early.
+## Handing off
+
+A Stop hook measures this session's context at the end of every turn, so nothing here depends on remembering to look. It is `scripts/handoff.sh hook`, registered in `~/.claude/settings.json`:
+
+```json
+{ "hooks": { "Stop": [ { "hooks": [ { "type": "command", "command": "bash ~/.claude/skills/council/scripts/handoff.sh hook", "timeout": 10 } ] } ] } }
+```
+
+It acts only in a session whose id is on the `session:` line of an active state file, which is one more reason that line is kept true.
+
+- From 450,000 tokens it tells the user once that this session hands the run to a fresh one at 600,000, and that `/council handoff` does it sooner. Nothing is asked of you.
+- From 600,000 it keeps the turn from ending and tells you to hand off. Do it then, as below, whatever the turn was about. When the run is waiting on the user, the next session puts the question again, from Waiting on the user.
+
+The hook decides. A handoff it asks for is not skipped because the session seems small, the limits look odd or a restart was recent: the script keeps its own guard against restarting twice in a row. `COUNCIL_WARN_AT` and `COUNCIL_HANDOFF_AT`, set where this session was started, change the limits, for a model with a smaller window. `handoff.sh check` prints the size and the verdict by hand.
+
+`/council handoff`, typed by the user, is the same handoff at once, whatever the size. If this session is not leading a task, or is not Claude Code, say so and stop.
+
+The handoff:
+
+1. Rewrite the state file in full, as at any checkpoint. Next action must be exact enough to do cold, and Learned complete. A script in the background stays under In flight with its command: it keeps running through the restart, and the next session is told when it ends.
+2. Tell the user in two lines at most: the context size, where the run stands, and that this tab now clears and resumes by itself.
+3. Run this, alone in its tool call, as the last action of the turn:
+
+   ```bash
+   ~/.claude/skills/council/scripts/handoff.sh restart "<the full path of $D>"
+   ```
+
+   Exit 0: end the turn at once, with no further tool call and no question. When the turn has ended, the script types `/clear` and then `/council resume <task>` into this tab. A draft the user has in the input box is left as it is, and the script waits for them to send or clear it.
+4. Any other exit, or a call that was refused: do not try again and do not work around it. Give the user the two lines to type, `/clear` and then `/council resume <task>`, and end the turn. The script needs hc; under herdr this is always the way.
+
+Nobody is asked before a handoff: it changes nothing but this session, and the files hold the run.
 
 ## Phase 0: the interview and the brief
 
@@ -110,7 +141,7 @@ Ask what only the user knows and what would change the plan:
 
 One question at a time, each with the answer you recommend and what it changes in the plan. Where the answer is a choice between a few options, use the AskUserQuestion tool with the recommended option first. Follow an answer that opens a new question. This is not a checklist: an item above that the task line, the repos or the user's standing instructions already settle is not asked. Stop when no remaining question would change the plan, or when the user says to go on. What is still open then goes into the brief as an assumption they can correct at approval. If nothing needs asking, say so in a line and go to the brief.
 
-Write each question, your recommendation and the answer in the user's words to `$D/interview.md` as it comes, so a compaction or an interruption loses none of them.
+Write each question, your recommendation and the answer in the user's words to `$D/interview.md` as it comes, so a handoff or an interruption loses none of them.
 
 ### The brief
 
@@ -264,7 +295,11 @@ The pipeline asks the user only in the interview, at the brief, at a fact check 
 
 `resume <task>` continues an interrupted run from `.agents/tasks/<task>/`. It takes no roster or flags: in `$D/record.md` the invocation line says what was asked, the roster names the agents, and the Paths block says where everything is. Preflight still applies. `$S` is not fresh, and may be gone if the seven-day sweep or the OS removed it: recreate the recorded path as in preflight, regenerate the diffs there from the recorded base and HEAD, write the permission and config files again for any agent that has to be restarted, and ignore lost raw transcripts, since answers are on disk.
 
-Read `$D/state.md` first when the task has one, and put this session's id on its `session:` line. It says where the run was, which agents were live and what the user had asked for along the way. It is a note, not proof: the files decide how far the run got.
+Read `$D/state.md` first when the task has one, and put this session's id on its `session:` line. It says where the run was, which agents were live, what the user had asked for along the way and what the last session learned. It is a note, not proof: the files decide how far the run got. Never send a prompt again or start a script again on the state file's word alone: look for the status file, the answer or the commit first. A script listed under In flight may still be running, since it outlives a cleared session: before starting any script, look for its process with `pgrep -f` on its command, and when it is there, wait for the notification that it ended.
+
+After a handoff the last session typed the command, not the user. Tell them in a line that the run has resumed and from where, put again what the state file lists under Waiting on the user, and go on from Next action.
+
+A resume is a checkpoint like any other: once you know where the run stands, rewrite the state file, before the first question to the user or the first action.
 
 Find the furthest point reached from what exists, in this order, and continue from there under the original subcommand:
 
@@ -296,4 +331,4 @@ Leave the debaters' and reviewers' tabs and `$D` in place so the user can read t
 
 Then, when the run has ended with its outcome written, which in `run` is after the last stage, set `status: ended` in the state file and delete scratch: `rm -rf "$D/.scratch"`. The answers, reports and record are in `$D`, and the diffs can be written again from the recorded base and HEAD. Keep it when the run stops early, whether blocked, failed or waiting on the user: the raw transcripts are the evidence, and `resume` continues from there.
 
-The final message gives the outcome, the deliverable paths, every decision you took alone or after a consult, material blockers or verification limits, the path of `$D`, and whether scratch was deleted or, when kept, its path.
+The final message gives the outcome, the deliverable paths, every decision you took alone or after a consult, material blockers or verification limits, the path of `$D`, and whether scratch was deleted or, when kept, its path. When another stage follows, such as `implement` after `plan` or `review` after `implement`, give its command and say to type `/clear` first: the next stage works from the files alone, and a fresh session keeps this one's context out of it.

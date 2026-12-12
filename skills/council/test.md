@@ -59,7 +59,7 @@ For each test without a result, in order, the script opens a tester, sends it th
 - `wrote`: a tester moved a HEAD or changed tracked files, and its tab is open. Find what changed with `git status` and `git diff` and report it; the user decides what happens to the change. Then close the tab as the backend's panes file says, delete `$D/test/<id>/agent`, and run again, which gives the test a fresh tester.
 - `error:<why>`: a tester could not be started. Read the file the status names; an unknown model or a login prompt ends the stage until it is settled.
 
-Update the state file each time the script is started and each time it returns, with the command, so a compaction mid-run costs nothing.
+Update the state file each time the script is started and each time it returns, with the command, so a handoff mid-run costs nothing.
 
 ## Reading the results
 
