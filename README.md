@@ -17,6 +17,7 @@ Runs a task past a council of coding agents in tabs you can watch: Claude, Codex
 - `review` has the agents review the branch's diff against the plan. You get the findings that checked out, and the implementer applies the ones you pick, or all of them with `--autofix`.
 - `test` runs the tests a plan names, a fresh tester per test. You get the bugs that checked out, the implementer fixes the ones you pick, and those tests run again.
 - `run` does plan, implement and review in order. `resume <task>` picks up an interrupted run.
+- `handoff` saves the run and restarts your session in its own tab, so a long run never fills its context. It also happens by itself: a warning at 450k tokens, the restart at 600k.
 
 ```
 /council plan <task> using claude with opus and codex
@@ -29,6 +30,15 @@ Runs a task past a council of coding agents in tabs you can watch: Claude, Codex
 Your session leads: it writes the brief, checks every claim against the code, settles disagreements and writes the results. It never writes code itself.
 
 Needs [Herdr](https://herdr.dev) (the app, or `hc` from herdr-core), `jq`, `python3`, and the CLIs you put on the council. The scripts are called from `~/.claude/skills/council/`, so install it for Claude Code.
+
+The handoff needs two entries in `~/.claude/settings.json`: a Stop hook that measures the session, and a permission rule so auto mode lets the session restart itself. The restart types into the tab with `hc`, so under plain Herdr you type the two lines it gives you.
+
+```json
+{
+  "permissions": { "allow": ["Bash(~/.claude/skills/council/scripts/handoff.sh *)"] },
+  "hooks": { "Stop": [ { "hooks": [ { "type": "command", "command": "bash ~/.claude/skills/council/scripts/handoff.sh hook", "timeout": 10 } ] } ] }
+}
+```
 
 ## commit
 
